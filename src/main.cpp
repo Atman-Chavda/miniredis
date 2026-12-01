@@ -1,4 +1,5 @@
 #include "client_session.hpp"
+#include "storage/database.hpp"
 
 #include <memory>
 #include <utility>
@@ -8,6 +9,7 @@ int main()
     try
     {
         asio::io_context io_context;
+        Database database;
         
         asio::ip::tcp::endpoint endpoint(asio::ip::tcp::v4(), 8080);
         asio::ip::tcp::acceptor acceptor(io_context, endpoint);
@@ -20,7 +22,7 @@ int main()
                 {
                     if(!error)
                     {
-                        auto session = std::make_shared<ClientSession>(std::move(socket));
+                        auto session = std::make_shared<ClientSession>(std::move(socket), database);
                         session->start();
                     }
                     else

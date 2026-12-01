@@ -5,8 +5,11 @@
 #include <system_error>
 #include <utility>
 
-ClientSession::ClientSession(asio::ip::tcp::socket socket)
-    : socket_(std::move(socket))
+ClientSession::ClientSession(
+    asio::ip::tcp::socket socket,
+    Database& database)
+    : socket_(std::move(socket)),
+      command_handler_(database)
 {
 }
 
@@ -72,7 +75,6 @@ void ClientSession::process_input()
 
         if (result.status == ParseStatus::incomplete)
         {
-            // Wait for more TCP data.
             return;
         }
 
@@ -88,7 +90,7 @@ void ClientSession::process_input()
         if (result.bytes_consumed == 0 ||
             result.bytes_consumed > input_buffer_.size())
         {
-            std::println("Parser returned invalid consumed byte count.");
+            std::println("Invalid parser byte count.");
 
             std::error_code error;
             socket_.close(error);
@@ -102,7 +104,53 @@ void ClientSession::process_input()
             std::println("  [{}]: {}", i, result.arguments[i]);
         }
 
-        // Remove only the bytes belonging to this command.
+        auto response = command_handler_.execute(result.arguments);
+
+        queue_response(std::move(response));
+
         input_buffer_.erase(0, result.bytes_consumed);
     }
+}
+
+void ClientSession::queue_response(std::string response)
+{
+    const bool write_in_progress = !write_queue_.empty();
+
+    write_queue_.push_back(std::move(response));
+
+    if (!write_in_progress)
+    {
+        do_write();
+    }
+}
+
+void ClientSession::do_write()
+{
+    auto self = shared_from_this();
+
+    asio::async_write(
+        socket_,
+        asio::buffer(write_queue_.front()),
+        [self](const std::error_code& error, std::size_t /*bytes_transferred*/)
+        {
+            if (error)
+            {
+                if (error != asio::error::operation_aborted)
+                {
+                    std::println("Write error: {}", error.message());
+                }
+
+                std::error_code ignored;
+                self->socket_.close(ignored);
+                return;
+            }
+
+            self->write_queue_.pop_front();
+
+            if (!self->write_queue_.empty())
+            {
+                self->do_write();
+            }
+        }
+    );
 }
