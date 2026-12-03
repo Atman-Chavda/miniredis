@@ -65,14 +65,17 @@ namespace
 
     BulkStringResult read_bulk_string(std::string_view input)
     {
+        BulkStringResult result;
         if (input.empty())
         {
-            return {ReadStatus::incomplete};
+            result.status = ReadStatus::incomplete;
+            return result;
         }
 
         if (input.front() != '$')
         {
-            return {ReadStatus::invalid};
+            result.status = ReadStatus::invalid;
+            return result;
         }
 
         input.remove_prefix(1);
@@ -81,12 +84,14 @@ namespace
 
         if (length.status != ReadStatus::complete)
         {
-            return {length.status};
+            result.status = length.status;
+            return result;
         }
 
         if (length.value > max_bulk_string_size)
         {
-            return {ReadStatus::invalid};
+            result.status = ReadStatus::invalid;
+            return result;
         }
 
         const auto header_size = length.bytes_consumed;
@@ -94,7 +99,8 @@ namespace
         // Header + payload + trailing CRLF.
         if (input.size() - header_size < length.value + 2)
         {
-            return {ReadStatus::incomplete};
+            result.status = ReadStatus::incomplete;
+            return result;
         }
 
         const auto payload = input.substr(header_size, length.value);
@@ -106,7 +112,8 @@ namespace
 
         if (terminator != "\r\n")
         {
-            return {ReadStatus::invalid};
+            result.status = ReadStatus::invalid;
+            return result;
         }
 
         return {
@@ -119,14 +126,17 @@ namespace
 
 ParseResult RespParser::parse(std::string_view input) const
 {
+    ParseResult result;
     if (input.empty())
     {
-        return {ParseStatus::incomplete};
+        result.status = ParseStatus::incomplete;
+        return result;
     }
 
     if (input.front() != '*')
     {
-        return {ParseStatus::invalid};
+        result.status = ParseStatus::invalid;
+        return result;
     }
 
     input.remove_prefix(1);
@@ -135,18 +145,21 @@ ParseResult RespParser::parse(std::string_view input) const
 
     if (array_length.status == ReadStatus::incomplete)
     {
-        return {ParseStatus::incomplete};
+        result.status = ParseStatus::incomplete;
+        return result;
     }
 
     if (array_length.status == ReadStatus::invalid)
     {
-        return {ParseStatus::invalid};
+        result.status = ParseStatus::invalid;
+        return result;
     }
 
     if (array_length.value == 0 ||
         array_length.value > max_array_elements)
     {
-        return {ParseStatus::invalid};
+        result.status = ParseStatus::invalid;
+        return result;
     }
 
     std::size_t position = 1 + array_length.bytes_consumed;
@@ -162,21 +175,22 @@ ParseResult RespParser::parse(std::string_view input) const
     
         if (bulk_string.status == ReadStatus::incomplete)
         {
-            return {ParseStatus::incomplete};
+            result.status = ParseStatus::incomplete;
+            return result;
         }
     
         if (bulk_string.status == ReadStatus::invalid)
         {
-            return {ParseStatus::invalid};
+            result.status = ParseStatus::invalid;
+            return result;
         }
     
         arguments.push_back(bulk_string.value);
         position += bulk_string.bytes_consumed;
     }
     
-    return {
-        ParseStatus::complete,
-        std::move(arguments),
-        position
-    };
-}
+    result.status = ParseStatus::complete;
+    result.arguments = std::move(arguments);
+    result.bytes_consumed = position;
+    return result;
+};
