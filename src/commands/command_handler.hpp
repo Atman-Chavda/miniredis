@@ -23,5 +23,11 @@ private:
     [[nodiscard]]
     std::string execute_get(const std::vector<std::string>& arguments);
 
+    [[nodiscard]]
+    std::string execute_del(const std::vector<std::string>& arguments);
+    
+    [[nodiscard]]
+    std::string execute_exists(const std::vector<std::string>& arguments);
+
     Database& database_;
 };

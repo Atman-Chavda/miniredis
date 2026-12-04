@@ -44,6 +44,16 @@ std::string CommandHandler::execute(
         return execute_get(arguments);
     }
 
+    if (command == "DEL")
+    {
+        return execute_del(arguments);
+    }
+
+    if (command == "EXISTS")
+    {
+        return execute_exists(arguments);
+    }
+
     return "-ERR unknown command\r\n";
 }
 
@@ -86,4 +96,28 @@ std::string CommandHandler::execute_get(const std::vector<std::string> &argument
     }
 
     return "$" + std::to_string(value.size()) + "\r\n" + value + "\r\n";
+}
+
+std::string CommandHandler::execute_del(const std::vector<std::string>& arguments)
+{
+    if (arguments.size() != 2)
+    {
+        return "-ERR wrong number of arguments for 'del' command\r\n";
+    }
+
+    const bool deleted = database_.erase(arguments[1]);
+
+    return deleted ? ":1\r\n" : ":0\r\n";
+}
+
+std::string CommandHandler::execute_exists(const std::vector<std::string>& arguments)
+{
+    if (arguments.size() != 2)
+    {
+        return "-ERR wrong number of arguments for 'exists' command\r\n";
+    }
+
+    const bool found = database_.exists(arguments[1]);
+
+    return found ? ":1\r\n" : ":0\r\n";
 }
