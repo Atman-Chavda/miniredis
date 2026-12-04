@@ -39,6 +39,11 @@ std::string CommandHandler::execute(
         return execute_set(arguments);
     }
 
+    if(command == "GET")
+    {
+        return execute_get(arguments);
+    }
+
     return "-ERR unknown command\r\n";
 }
 
@@ -64,4 +69,21 @@ std::string CommandHandler::execute_set(
     database_.set(arguments[1], arguments[2]);
 
     return "+OK\r\n";
+}
+
+std::string CommandHandler::execute_get(const std::vector<std::string> &arguments)
+{
+    if (arguments.size() != 2)
+    {
+        return "-ERR wrong number of arguments for 'get' command\r\n";
+    }
+
+    std::string value;
+
+    if (!database_.get(arguments[1], value))
+    {
+        return "$-1\r\n";
+    }
+
+    return "$" + std::to_string(value.size()) + "\r\n" + value + "\r\n";
 }

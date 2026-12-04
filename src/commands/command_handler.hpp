@@ -20,5 +20,8 @@ private:
     [[nodiscard]]
     std::string execute_set(const std::vector<std::string>& arguments);
 
+    [[nodiscard]]
+    std::string execute_get(const std::vector<std::string>& arguments);
+
     Database& database_;
 };
